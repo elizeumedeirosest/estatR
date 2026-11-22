@@ -173,12 +173,33 @@ regressao_mlg <- function(dados, formula,
   rn <- rownames(coefs)
   rn[rn == "(Intercept)"] <- "(Intercepto)"
 
-  w_c <- if (teste == "ambos") {
-    c(var = 18, est = 12, ep = 12, stat = 10, p_wald = 15, p_lrt = 15, ic = 19)
-  } else if (teste == "lrt") {
-    c(var = 18, est = 12, ep = 12, p_lrt = 16, ic = 19)
+  # Back-transformation para link log (Quasipoisson ou GLM generico)
+  link_atual <- obj_family$link
+  usa_exp <- link_atual == "log"
+  rotulo_exp <- if (nome_fam == "quasipoisson") "IRR*" else "exp(B)*"
+
+  fmt_exp <- function(v) {
+    if (is.na(v) || is.infinite(v)) return("-")
+    if (abs(v) >= 1e4 || (abs(v) < 0.001 && v != 0)) return(formatC(v, format = "e", digits = 2))
+    sprintf("%.3f", v)
+  }
+
+  w_c <- if (usa_exp) {
+    if (teste == "ambos") {
+      c(var = 16, est = 10, ep = 10, stat = 9, p_wald = 14, p_lrt = 14, exp_b = 10, ic = 18)
+    } else if (teste == "lrt") {
+      c(var = 16, est = 10, ep = 10, p_lrt = 14, exp_b = 10, ic = 18)
+    } else {
+      c(var = 16, est = 10, ep = 10, stat = 9, p_wald = 14, exp_b = 10, ic = 18)
+    }
   } else {
-    c(var = 18, est = 12, ep = 12, stat = 10, p_wald = 16, ic = 19)
+    if (teste == "ambos") {
+      c(var = 18, est = 12, ep = 12, stat = 10, p_wald = 15, p_lrt = 15, ic = 19)
+    } else if (teste == "lrt") {
+      c(var = 18, est = 12, ep = 12, p_lrt = 16, ic = 19)
+    } else {
+      c(var = 18, est = 12, ep = 12, stat = 10, p_wald = 16, ic = 19)
+    }
   }
 
   sep_line <- paste0("  ", strrep("\u2500", sum(w_c) + length(w_c) - 1))
@@ -189,6 +210,7 @@ regressao_mlg <- function(dados, formula,
   if (teste %in% c("wald", "ambos")) cat(pad("Estat\u00edstica", w_c["stat"], "center"))
   if (teste %in% c("wald", "ambos")) cat(pad("p-valor (Wald)", w_c["p_wald"], "center"))
   if (teste %in% c("lrt", "ambos")) cat(pad("p-valor (LRT)", w_c["p_lrt"], "center"))
+  if (usa_exp) cat(pad(rotulo_exp, w_c["exp_b"], "center"))
   cat(pad("IC (95%)", w_c["ic"], "center"), "\n")
   cat(sep_line, "\n")
 
@@ -208,11 +230,21 @@ regressao_mlg <- function(dados, formula,
       pl <- if (!is.null(lrt_pvals) && v_nm %in% names(lrt_pvals)) lrt_pvals[[v_nm]] else NA
       cat(pad(paste(fmt_p(pl), ast(pl)), w_c["p_lrt"], "center"))
     }
+    if (usa_exp) cat(pad(fmt_exp(exp(coefs[i, 1])), w_c["exp_b"], "center"))
     cat(pad(ic_txt, w_c["ic"], "center"), "\n")
   }
   cat(sep_line, "\n")
   cat("  Notas:\n")
-  cat("  Signific\u00e2ncia: *** p < 0,01   ** p < 0,05   * p < 0,10\n\n")
+  cat("  Signific\u00e2ncia: *** p < 0,01   ** p < 0,05   * p < 0,10\n")
+  if (usa_exp) {
+    if (nome_fam == "quasipoisson") {
+      cat("  *IRR = exp(Estimativa). IRR > 1: aumenta a taxa esperada. IRR < 1: reduz a taxa esperada.\n\n")
+    } else {
+      cat("  *exp(B): back-transformacao do coeficiente (link log). Razao multiplicativa sobre a resposta.\n\n")
+    }
+  } else {
+    cat("\n")
+  }
 
   if (grafico && exists("grafico_coeficientes", mode = "function")) {
     tryCatch(print(grafico_coeficientes(mod)), error = function(e) NULL)
