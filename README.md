@@ -342,10 +342,11 @@ mod_multi <- regressao_logistica(Species ~ Sepal.Length + Petal.Length,
 mod_ord <- regressao_logistica(nota ~ horas + esforco, 
                                dados = dados_alunos, tipo = "ordinal")
 
-# Métricas, diagnóstico de resíduos e Best Subsets
+# Métricas, diagnóstico de resíduos, perfis e Best Subsets
 metricas(mod_bin)
 analise_residual(mod_bin)
 grafico_coeficientes(mod_bin) # Plota Odds Ratios (OR) automaticamente
+analisar_perfis(mod_bin, dados = mtcars, min_n = 2) # Importância, níveis e ranking de perfis
 selecao_modelos(vs ~ wt + hp + qsec, dados = mtcars)
 ```
 

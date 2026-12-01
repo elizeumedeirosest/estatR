@@ -158,6 +158,7 @@ reference:
     contents:
       - regressao_mlg
       - regressao_logistica
+      - analisar_perfis
       - metricas_logistica
       - selecao_modelos_logistica
       - regressao_poisson
