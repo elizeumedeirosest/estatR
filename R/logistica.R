@@ -406,21 +406,36 @@ regressao_logistica <- function(formula, dados, ligacao = "logit",
     cat(sprintf("\n  Quanto à calibração (Hosmer-Lemeshow, g=10): p = %s.\n  %s\n",
                 .formata_p_local(hl$p.value), hl_interp))
   }
-  for (i in seq_along(x_names)) {
-    idx <- i + 1
-    if (idx > nrow(coefs)) next
-    p_val <- coefs[idx, 4]
-    if (p_val < 0.10) {
+  if (nrow(coefs) >= 2) {
+    sig_idx <- which(coefs[-1, 4] < 0.10) + 1
+    n_sig <- length(sig_idx)
+    if (n_sig > 12) {
+      ord_sig <- sig_idx[order(coefs[sig_idx, 4], -abs(coefs[sig_idx, 3]))]
+      sig_show <- ord_sig[1:10]
+    } else {
+      sig_show <- sig_idx
+    }
+    for (idx in sig_show) {
+      p_val    <- coefs[idx, 4]
+      term_nm  <- rownames(coefs)[idx]
       or_val   <- exp(coefs[idx, 1])
-      direcao  <- if (or_val > 1) "aumenta" else "reduz"
+      direcao  <- if (is.na(or_val) || or_val > 1) "aumenta" else "reduz"
       pct_or   <- abs(or_val - 1) * 100
+      pct_txt  <- if (is.na(pct_or) || is.infinite(pct_or) || pct_or >= 1e5) {
+        "> 100.000%"
+      } else {
+        paste0(formatC(pct_or, format = "f", digits = 1, decimal.mark = ","), "%")
+      }
       mantendo <- if (tem_multiplos) ", mantendo os demais preditores constantes" else ""
       p_texto  <- if (p_val < 0.001) "p < 0,001" else
         sprintf("p = %s", formatC(p_val, format="f", digits=3, decimal.mark=","))
-      cat(sprintf("\n  O preditor '%s' apresentou efeito estatisticamente\n  significativo (%s)%s.\n  Um aumento de uma unidade em '%s' %s as chances de '%s'\n  em %.1f%% (OR = %.3f; IC 95%%: [%.3f; %.3f]).\n",
-                  x_names[i], p_texto, mantendo,
-                  x_names[i], direcao, sucesso_label,
-                  pct_or, or_val, exp(ci[idx, 1]), exp(ci[idx, 2])))
+      cat(sprintf("\n  O termo '%s' apresentou efeito estatisticamente\n  significativo (%s)%s.\n  Ele %s as chances de '%s' em %s\n  (OR = %s; IC 95%%: [%s; %s]).\n",
+                  term_nm, p_texto, mantendo,
+                  direcao, sucesso_label, pct_txt,
+                  .fmt_or(or_val), .fmt_or(exp(ci[idx, 1])), .fmt_or(exp(ci[idx, 2]))))
+    }
+    if (n_sig > 12) {
+      cat(sprintf("\n  (... e mais %d termos significativos omitidos para legibilidade.)\n", n_sig - length(sig_show)))
     }
   }
   if (!is.null(sel_resultado)) {
