@@ -470,11 +470,16 @@ regressao_logistica <- function(formula, dados, ligacao = "logit",
         ggplot2::labs(subtitle = sprintf("AUC = %.3f  |  Limiar Youden = %.3f",
                                           auc_val, youden_res$corte))
     }
-    prob_breaks <- quantile(probs, probs = seq(0, 1, by = 0.1))
-    prob_breaks[1] <- -Inf; prob_breaks[11] <- Inf
-    grp    <- cut(probs, breaks = prob_breaks, labels = FALSE, include.lowest = TRUE)
+    prob_breaks <- unique(quantile(probs, probs = seq(0, 1, by = 0.1)))
+    if (length(prob_breaks) >= 3) {
+      prob_breaks[1] <- -Inf
+      prob_breaks[length(prob_breaks)] <- Inf
+      grp <- cut(probs, breaks = prob_breaks, labels = FALSE, include.lowest = TRUE)
+    } else {
+      grp <- as.integer(factor(round(probs, 6)))
+    }
     df_cal <- data.frame(grupo = grp, Y = Y_num, prob = probs)
-    df_cal_agg <- do.call(rbind, lapply(1:10, function(g) {
+    df_cal_agg <- do.call(rbind, lapply(sort(unique(grp)), function(g) {
       sub <- df_cal[df_cal$grupo == g, ]
       if (nrow(sub) == 0) return(NULL)
       data.frame(obs = mean(sub$Y), pred = mean(sub$prob))
