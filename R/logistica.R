@@ -6,11 +6,14 @@
 
 .calc_auc_estatR <- function(prob, y) {
   y_num <- as.numeric(y)
-  if (!all(y_num %in% c(0, 1))) return(NA)
+  ok <- !is.na(prob) & !is.na(y_num)
+  prob <- prob[ok]
+  y_num <- y_num[ok]
+  if (length(y_num) == 0 || !all(y_num %in% c(0, 1))) return(NA_real_)
   R   <- rank(prob)
-  n1  <- sum(y_num == 1)
-  n0  <- sum(y_num == 0)
-  if (n1 == 0 || n0 == 0) return(NA)
+  n1  <- as.numeric(sum(y_num == 1))
+  n0  <- as.numeric(sum(y_num == 0))
+  if (n1 == 0 || n0 == 0) return(NA_real_)
   u   <- sum(R[y_num == 1]) - n1 * (n1 + 1) / 2
   u / (n1 * n0)
 }
@@ -387,12 +390,14 @@ regressao_logistica <- function(formula, dados, ligacao = "logit",
   cat(sprintf("\n  O modelo %s (LRT p %s) e apresenta um\n  Pseudo-R² de McFadden de %s, indicando %s\n  da variabilidade do desfecho explicada pelo modelo.\n",
               lrt_valido, lrt_p_txt, .fmt_pct(pseudo_r2, 1),
               if (pseudo_r2 >= 0.20) "um ajuste satisfatório" else "um ajuste modesto"))
-  cat(sprintf("\n  Em termos de discriminação, a AUC foi de %.3f, indicando %s\n  capacidade do modelo em separar os grupos.\n",
-              auc_val,
-              if      (auc_val >= 0.90) "excelente"
-              else if (auc_val >= 0.80) "boa"
-              else if (auc_val >= 0.70) "aceitável"
-              else                      "baixa"))
+  if (!is.na(auc_val)) {
+    cat(sprintf("\n  Em termos de discriminação, a AUC foi de %.3f, indicando %s\n  capacidade do modelo em separar os grupos.\n",
+                auc_val,
+                if      (auc_val >= 0.90) "excelente"
+                else if (auc_val >= 0.80) "boa"
+                else if (auc_val >= 0.70) "aceitável"
+                else                      "baixa"))
+  }
   if (!is.na(hl$p.value)) {
     hl_interp <- if (hl$p.value > 0.05)
       "As probabilidades preditas estão bem calibradas com os eventos observados."
